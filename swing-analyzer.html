@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 스윙 분석기</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0a0f1e;
+      color: #e0e6f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      width: 100%;
+      background: linear-gradient(135deg, #1a2744 0%, #0d1a35 100%);
+      border-bottom: 1px solid #2a3f6f;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    header .logo {
+      font-size: 26px;
+    }
+
+    header h1 {
+      font-size: 20px;
+      font-weight: 700;
+      background: linear-gradient(90deg, #4fc3f7, #81d4fa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: 0.5px;
+    }
+
+    header .badge {
+      margin-left: auto;
+      font-size: 11px;
+      background: #1565c0;
+      padding: 3px 10px;
+      border-radius: 20px;
+      color: #90caf9;
+      font-weight: 600;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1100px;
+      padding: 30px 20px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 768px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: #111827;
+      border: 1px solid #1f2f50;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      background: #0d1a35;
+      padding: 14px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #90caf9;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      border-bottom: 1px solid #1f2f50;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* === API KEY === */
+    .api-section {
+      grid-column: 1 / -1;
+      background: #111827;
+      border: 1px solid #1f2f50;
+      border-radius: 16px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .api-section label {
+      font-size: 13px;
+      color: #90caf9;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .api-section input {
+      flex: 1;
+      min-width: 200px;
+      background: #0d1a35;
+      border: 1px solid #2a3f6f;
+      border-radius: 8px;
+      padding: 8px 14px;
+      color: #e0e6f0;
+      font-size: 13px;
+      outline: none;
+      transition: border-color .2s;
+    }
+
+    .api-section input:focus { border-color: #4fc3f7; }
+
+    .api-section .hint {
+      font-size: 11px;
+      color: #546e7a;
+    }
+
+    /* === VIDEO PANEL === */
+    .video-zone {
+      padding: 20px;
+    }
+
+    .drop-area {
+      border: 2px dashed #2a3f6f;
+      border-radius: 12px;
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all .2s;
+      position: relative;
+    }
+
+    .drop-area:hover, .drop-area.dragover {
+      border-color: #4fc3f7;
+      background: rgba(79, 195, 247, 0.05);
+    }
+
+    .drop-area .icon { font-size: 42px; margin-bottom: 10px; }
+
+    .drop-area p {
+      font-size: 14px;
+      color: #78909c;
+    }
+
+    .drop-area input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    video#player {
+      width: 100%;
+      border-radius: 10px;
+      background: #000;
+      margin-top: 14px;
+      display: none;
+      max-height: 320px;
+      object-fit: contain;
+    }
+
+    .speed-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .speed-controls span {
+      font-size: 12px;
+      color: #78909c;
+    }
+
+    .speed-btn {
+      background: #1a2744;
+      border: 1px solid #2a3f6f;
+      color: #90caf9;
+      padding: 5px 13px;
+      border-radius: 20px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all .15s;
+    }
+
+    .speed-btn:hover { background: #243460; }
+    .speed-btn.active {
+      background: #1565c0;
+      border-color: #4fc3f7;
+      color: #fff;
+    }
+
+    .file-info {
+      font-size: 12px;
+      color: #546e7a;
+      margin-top: 8px;
+    }
+
+    /* === BUTTONS === */
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      padding: 0 20px 20px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all .2s;
+      min-width: 120px;
+    }
+
+    .btn-upload {
+      background: linear-gradient(135deg, #1565c0, #0d47a1);
+      color: #fff;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-upload input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    .btn-upload:hover { background: linear-gradient(135deg, #1976d2, #1565c0); transform: translateY(-1px); }
+
+    .btn-analyze {
+      background: linear-gradient(135deg, #00897b, #00695c);
+      color: #fff;
+    }
+
+    .btn-analyze:hover:not(:disabled) {
+      background: linear-gradient(135deg, #00acc1, #00838f);
+      transform: translateY(-1px);
+    }
+
+    .btn-analyze:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-clear {
+      background: #1a2744;
+      color: #78909c;
+      border: 1px solid #2a3f6f;
+      flex: 0;
+      min-width: 80px;
+    }
+
+    .btn-clear:hover { background: #243460; }
+
+    .btn-print {
+      background: #1a2744;
+      color: #90caf9;
+      border: 1px solid #2a3f6f;
+      flex: 0;
+      min-width: 90px;
+    }
+
+    .btn-print:hover:not(:disabled) { background: #243460; }
+    .btn-print:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    @media print {
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { background: #fff !important; color: #000 !important; margin: 0; }
+
+      /* 분석 결과 패널만 출력 */
+      header,
+      .api-section,
+      #videoPanel,
+      .btn-row,
+      .progress-bar,
+      .placeholder { display: none !important; }
+
+      .container {
+        display: block !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+      }
+
+      #analysisPanel {
+        border: none !important;
+        background: #fff !important;
+        width: 100% !important;
+      }
+
+      .panel-header {
+        color: #000 !important;
+        background: #eef2ff !important;
+        font-size: 15px !important;
+        padding: 10px 16px !important;
+      }
+
+      .analysis-body {
+        padding: 12px 16px !important;
+        min-height: unset !important;
+      }
+
+      /* 핵심: 잘림 방지 */
+      .raw-text {
+        color: #111 !important;
+        background: #fff !important;
+        border: none !important;
+        max-height: none !important;      /* 높이 제한 해제 */
+        overflow: visible !important;     /* 스크롤 해제 */
+        font-size: 12px !important;
+        line-height: 1.9 !important;
+        page-break-inside: auto;
+      }
+
+      .score-row { margin-bottom: 12px !important; }
+      .score-chip { border: 1px solid #ccc !important; background: #f5f7ff !important; }
+      .score-chip .val { color: #1565c0 !important; }
+      .score-chip .lbl { color: #555 !important; }
+      .section-title { color: #1565c0 !important; border-bottom: 1px solid #ccc !important; }
+      strong { color: #1565c0 !important; }
+    }
+
+    /* === ANALYSIS PANEL === */
+    .analysis-body {
+      padding: 20px;
+      min-height: 300px;
+    }
+
+    .placeholder {
+      text-align: center;
+      padding: 60px 20px;
+      color: #37474f;
+    }
+
+    .placeholder .icon { font-size: 48px; margin-bottom: 12px; }
+    .placeholder p { font-size: 14px; }
+
+    .progress-bar {
+      display: none;
+      margin-bottom: 16px;
+    }
+
+    .progress-track {
+      background: #1a2744;
+      border-radius: 4px;
+      height: 6px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #4fc3f7, #00e5ff);
+      border-radius: 4px;
+      width: 0%;
+      transition: width .4s;
+      animation: shimmer 1.5s infinite;
+    }
+
+    @keyframes shimmer {
+      0% { opacity: 1; }
+      50% { opacity: 0.6; }
+      100% { opacity: 1; }
+    }
+
+    .progress-label {
+      font-size: 12px;
+      color: #78909c;
+      margin-top: 6px;
+      text-align: center;
+    }
+
+    .result-card {
+      display: none;
+    }
+
+    .score-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .score-chip {
+      background: #0d1a35;
+      border: 1px solid #2a3f6f;
+      border-radius: 10px;
+      padding: 10px 16px;
+      flex: 1;
+      min-width: 80px;
+      text-align: center;
+    }
+
+    .score-chip .val {
+      font-size: 24px;
+      font-weight: 700;
+      color: #4fc3f7;
+    }
+
+    .score-chip .lbl {
+      font-size: 10px;
+      color: #546e7a;
+      margin-top: 2px;
+      letter-spacing: 0.5px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #4fc3f7;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin: 14px 0 8px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #1f2f50;
+    }
+
+    .analysis-text {
+      font-size: 13.5px;
+      line-height: 1.8;
+      color: #cdd6e8;
+      white-space: pre-wrap;
+    }
+
+    .point-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .point-list li {
+      font-size: 13px;
+      color: #cdd6e8;
+      padding: 8px 12px;
+      background: #0d1a35;
+      border-radius: 8px;
+      border-left: 3px solid #4fc3f7;
+      line-height: 1.6;
+    }
+
+    .point-list li.warn {
+      border-left-color: #ff7043;
+    }
+
+    .point-list li.ok {
+      border-left-color: #66bb6a;
+    }
+
+    .raw-text {
+      font-size: 13px;
+      color: #b0bec5;
+      line-height: 1.8;
+      white-space: pre-wrap;
+      background: #0d1a35;
+      border-radius: 10px;
+      padding: 16px;
+      border: 1px solid #1f2f50;
+      max-height: 500px;
+      overflow-y: auto;
+    }
+
+    .error-box {
+      background: #1a0a0a;
+      border: 1px solid #c62828;
+      border-radius: 10px;
+      padding: 14px;
+      color: #ef9a9a;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0d1a35; }
+    ::-webkit-scrollbar-thumb { background: #2a3f6f; border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <span class="logo">⛳</span>
+  <h1>AI 스윙 분석기</h1>
+  <span class="badge">Gemini Flash</span>
+</header>
+
+<div class="container">
+
+  <!-- API KEY -->
+  <div class="api-section">
+    <label>🔑 Gemini API Key</label>
+    <input type="password" id="apiKey" placeholder="AIza..." autocomplete="off" />
+    <span class="hint">aistudio.google.com에서 무료 발급</span>
+  </div>
+
+  <!-- LEFT: VIDEO -->
+  <div class="panel" id="videoPanel">
+    <div class="panel-header">🎥 동영상</div>
+    <div class="video-zone">
+      <div class="drop-area" id="dropArea">
+        <div class="icon">📁</div>
+        <p>여기에 동영상을 드래그하거나<br>클릭해서 선택하세요</p>
+        <input type="file" id="fileInputDrop" accept="video/*" />
+      </div>
+      <video id="player" controls preload="auto" playsinline></video>
+      <div class="speed-controls" id="speedControls" style="display:none">
+        <span>재생 속도:</span>
+        <button class="speed-btn" data-speed="0.25">0.25×</button>
+        <button class="speed-btn" data-speed="0.5">0.5×</button>
+        <button class="speed-btn" data-speed="1.0">1×</button>
+        <button class="speed-btn" data-speed="1.5">1.5×</button>
+      </div>
+      <div class="file-info" id="fileInfo"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-upload">
+        📂 Upload
+        <input type="file" id="fileInputBtn" accept="video/*" />
+      </button>
+      <button class="btn btn-clear" id="clearBtn">초기화</button>
+    </div>
+  </div>
+
+  <!-- RIGHT: ANALYSIS -->
+  <div class="panel" id="analysisPanel">
+    <div class="panel-header">🧠 분석 결과</div>
+    <div class="analysis-body" id="analysisBody">
+
+      <div class="progress-bar" id="progressBar">
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="progress-label" id="progressLabel">준비 중...</div>
+      </div>
+
+      <div class="placeholder" id="placeholder">
+        <div class="icon">🏌️</div>
+        <p>동영상을 업로드한 후<br>아래 Analysis 버튼을 누르세요</p>
+      </div>
+
+      <div class="result-card" id="resultCard"></div>
+
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-analyze" id="analyzeBtn" disabled>🔍 Analysis</button>
+      <button class="btn btn-print" id="printBtn" disabled>🖨️ Print</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const player       = document.getElementById('player');
+  const fileInputDrop = document.getElementById('fileInputDrop');
+  const fileInputBtn  = document.getElementById('fileInputBtn');
+  const dropArea     = document.getElementById('dropArea');
+  const speedControls= document.getElementById('speedControls');
+  const fileInfo     = document.getElementById('fileInfo');
+  const analyzeBtn   = document.getElementById('analyzeBtn');
+  const printBtn     = document.getElementById('printBtn');
+  const clearBtn     = document.getElementById('clearBtn');
+  const progressBar  = document.getElementById('progressBar');
+  const progressFill = document.getElementById('progressFill');
+  const progressLabel= document.getElementById('progressLabel');
+  const placeholder  = document.getElementById('placeholder');
+  const resultCard   = document.getElementById('resultCard');
+  const apiKeyInput  = document.getElementById('apiKey');
+
+  let currentFile = null;
+
+  function loadFile(file) {
+    if (!file || !file.type.startsWith('video/')) {
+      alert('동영상 파일만 업로드 가능합니다.');
+      return;
+    }
+    currentFile = file;
+
+    // 이전 blob URL 해제
+    if (player.src && player.src.startsWith('blob:')) {
+      URL.revokeObjectURL(player.src);
+    }
+
+    const url = URL.createObjectURL(file);
+    player.src = url;
+    player.style.display = 'block';
+    dropArea.style.display = 'none';
+    speedControls.style.display = 'flex';
+    setActiveSpeed(0.25);
+    fileInfo.textContent = `${file.name}  (${(file.size / 1024 / 1024).toFixed(1)} MB)`;
+    analyzeBtn.disabled = false;
+    resetResult();
+
+    // 메타데이터 로드 후 첫 프레임 강제 표시 + 속도 설정
+    player.addEventListener('loadedmetadata', function onMeta() {
+      player.removeEventListener('loadedmetadata', onMeta);
+      player.playbackRate = 0.25;
+      player.currentTime = 0.01; // 첫 프레임 렌더링 강제
+    });
+
+    // 재생 오류 → 안내 메시지 표시 (분석은 계속 가능)
+    player.addEventListener('error', function onErr() {
+      player.removeEventListener('error', onErr);
+      player.style.display = 'none';
+
+      // 기존 안내박스 제거 후 새로 추가
+      const old = document.getElementById('codecNotice');
+      if (old) old.remove();
+
+      const box = document.createElement('div');
+      box.id = 'codecNotice';
+      box.style.cssText = `
+        background:#1a1a0a; border:1px solid #ff6f00; border-radius:10px;
+        padding:14px 16px; margin-top:12px; font-size:13px;
+        color:#ffe082; line-height:1.9;
+      `;
+      box.innerHTML = `
+        <div style="font-weight:700;margin-bottom:6px;font-size:14px">⚠️ 재생 불가 — H.265(HEVC) 코덱</div>
+        <div style="color:#cdd6e8">
+          브라우저가 이 코덱을 지원하지 않아 미리보기가 안 됩니다.<br>
+          <span style="color:#69f0ae;font-weight:600">✅ 분석(Analysis)은 정상 작동합니다 — 그냥 눌러주세요.</span><br><br>
+          재생까지 원하시면 아래 방법으로 변환하세요:<br>
+          • <strong>촬영 전</strong>: 아이폰 설정 → 카메라 → 포맷 → <em>높은 호환성</em><br>
+          • <strong>변환 앱</strong>: <a href="https://handbrake.fr" target="_blank"
+              style="color:#4fc3f7">HandBrake (무료)</a> 로 H.264 MP4 변환 후 업로드
+        </div>`;
+
+      document.querySelector('.video-zone').appendChild(box);
+      fileInfo.textContent = `${currentFile.name}  (${(currentFile.size/1024/1024).toFixed(1)} MB) — 재생 불가, 분석 가능`;
+    });
+  }
+
+  fileInputDrop.addEventListener('change', e => loadFile(e.target.files[0]));
+  fileInputBtn.addEventListener('change',  e => loadFile(e.target.files[0]));
+
+  dropArea.addEventListener('dragover', e => { e.preventDefault(); dropArea.classList.add('dragover'); });
+  dropArea.addEventListener('dragleave', () => dropArea.classList.remove('dragover'));
+  dropArea.addEventListener('drop', e => {
+    e.preventDefault();
+    dropArea.classList.remove('dragover');
+    loadFile(e.dataTransfer.files[0]);
+  });
+
+  document.querySelectorAll('.speed-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const s = parseFloat(btn.dataset.speed);
+      player.playbackRate = s;
+      setActiveSpeed(s);
+    });
+  });
+
+  function setActiveSpeed(s) {
+    document.querySelectorAll('.speed-btn').forEach(b => {
+      b.classList.toggle('active', parseFloat(b.dataset.speed) === s);
+    });
+  }
+
+  printBtn.addEventListener('click', () => window.print());
+
+  clearBtn.addEventListener('click', () => {
+    currentFile = null;
+    player.src = '';
+    player.style.display = 'none';
+    dropArea.style.display = 'block';
+    speedControls.style.display = 'none';
+    fileInfo.textContent = '';
+    fileInputDrop.value = '';
+    fileInputBtn.value = '';
+    analyzeBtn.disabled = true;
+    resetResult();
+  });
+
+  function resetResult() {
+    progressBar.style.display = 'none';
+    placeholder.style.display = 'block';
+    resultCard.style.display  = 'none';
+    resultCard.innerHTML = '';
+    progressFill.style.width = '0%';
+    printBtn.disabled = true;
+  }
+
+  function setProgress(pct, label) {
+    progressFill.style.width = pct + '%';
+    progressLabel.textContent = label;
+  }
+
+  // ── GEMINI UPLOAD + ANALYZE ──────────────────────────────────────────────
+  const INLINE_LIMIT = 18 * 1024 * 1024; // 18 MB → inline base64
+
+  analyzeBtn.addEventListener('click', async () => {
+    const apiKey = apiKeyInput.value.trim();
+    if (!apiKey) { alert('Gemini API Key를 입력해주세요.'); apiKeyInput.focus(); return; }
+    if (!currentFile) return;
+
+    analyzeBtn.disabled = true;
+    placeholder.style.display = 'none';
+    resultCard.style.display  = 'none';
+    progressBar.style.display = 'block';
+    setProgress(5, '준비 중...');
+
+    try {
+      let result;
+
+      if (currentFile.size <= INLINE_LIMIT) {
+        // ── 소용량: inline base64 (Files API 불필요, CORS 없음) ──
+        setProgress(20, '동영상 읽는 중...');
+        const base64 = await fileToBase64(currentFile);
+        setProgress(55, 'Gemini가 스윙을 분석하는 중...');
+        result = await analyzeInline(base64, currentFile.type, apiKey);
+      } else {
+        // ── 대용량: Files API multipart 업로드 ──
+        setProgress(10, '동영상 업로드 중...');
+        const fileUri = await uploadMultipart(currentFile, apiKey);
+        setProgress(60, 'Gemini가 스윙을 분석하는 중...');
+        result = await analyzeWithUri(fileUri, currentFile.type, apiKey);
+      }
+
+      setProgress(100, '분석 완료!');
+      await new Promise(r => setTimeout(r, 350));
+      progressBar.style.display = 'none';
+      renderResult(result);
+
+    } catch (err) {
+      progressBar.style.display = 'none';
+      resultCard.style.display  = 'block';
+      let msg = err.message;
+      if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('Load failed')) {
+        msg = `네트워크 오류: 외부 API 접근이 차단되었습니다.\n\n해결 방법:\n• 이 HTML 파일을 브라우저에서 직접 열어주세요\n  (파일 탐색기 → swing-analyzer.html 더블클릭)\n• 또는 주소창에 file:// 경로를 입력하세요`;
+      }
+      resultCard.innerHTML = `<div class="error-box">❌ 오류 발생<br><br><pre style="white-space:pre-wrap;font-family:inherit">${escHtml(msg)}</pre></div>`;
+    } finally {
+      analyzeBtn.disabled = false;
+    }
+  });
+
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function uploadMultipart(file, apiKey) {
+    const boundary = 'gc_boundary_' + Date.now();
+    const metadata = JSON.stringify({ file: { display_name: file.name } });
+
+    const enc = new TextEncoder();
+    const metaPart  = enc.encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n`);
+    const fileStart = enc.encode(`--${boundary}\r\nContent-Type: ${file.type}\r\n\r\n`);
+    const fileEnd   = enc.encode(`\r\n--${boundary}--`);
+
+    const fileArr = new Uint8Array(await file.arrayBuffer());
+    const body = new Uint8Array(metaPart.length + fileStart.length + fileArr.length + fileEnd.length);
+    let offset = 0;
+    for (const part of [metaPart, fileStart, fileArr, fileEnd]) {
+      body.set(part, offset);
+      offset += part.length;
+    }
+
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/upload/v1beta/files?uploadType=multipart&key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+        body,
+      }
+    );
+
+    if (!res.ok) throw new Error(`파일 업로드 실패: ${res.status} ${await res.text()}`);
+    const data = await res.json();
+    const fileUri  = data?.file?.uri;
+    const fileName = data?.file?.name;
+    if (!fileUri) throw new Error('파일 URI를 받지 못했습니다.');
+
+    // Poll until ACTIVE
+    for (let i = 0; i < 30; i++) {
+      await new Promise(r => setTimeout(r, 3000));
+      const poll = await fetch(`https://generativelanguage.googleapis.com/v1beta/${fileName}?key=${apiKey}`);
+      const pd = await poll.json();
+      if (pd?.state === 'ACTIVE') return fileUri;
+      if (pd?.state === 'FAILED') throw new Error('Gemini 파일 처리 실패');
+      setProgress(60 + i, `파일 처리 중... (${pd?.state || '대기'})`);
+    }
+    throw new Error('파일 처리 시간 초과');
+  }
+
+  const SWING_PROMPT = `당신은 골프 전문 코치입니다. 제공된 골프 스윙 동영상을 면밀히 분석하고 한국어로 상세하게 평가해주세요.
+
+다음 항목을 포함한 구조화된 분석을 제공해주세요:
+
+1. **어드레스 & 셋업**: 그립, 스탠스 너비, 볼 위치, 체중 분배
+2. **백스윙**: 클럽 경로, 몸통 회전, 팔 포지션, 탑 포지션
+3. **다운스윙 & 임팩트**: 다운스윙 경로, 임팩트 시 자세, 체중 이동
+4. **폴로우스루 & 피니시**: 피니시 자세, 밸런스
+5. **잘된 점 (강점)**: 구체적인 장점 3가지 이상
+6. **개선 포인트**: 우선순위 순으로 2~4가지, 각 항목에 구체적인 드릴/연습 방법 포함
+7. **종합 평가**: 100점 만점 기준 점수 및 한 줄 코멘트
+
+실용적이고 구체적인 피드백을 제공해주세요.`;
+
+  async function analyzeInline(base64, mimeType, apiKey) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [
+            { inline_data: { mime_type: mimeType, data: base64 } },
+            { text: SWING_PROMPT },
+          ]}],
+          generationConfig: { temperature: 0.4, maxOutputTokens: 2048 },
+        })
+      }
+    );
+    if (!res.ok) throw new Error(`분석 오류: ${res.status} ${await res.text()}`);
+    const data = await res.json();
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) throw new Error('분석 결과를 받지 못했습니다. API 응답: ' + JSON.stringify(data).slice(0, 200));
+    return text;
+  }
+
+  async function analyzeWithUri(fileUri, mimeType, apiKey) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [
+            { file_data: { mime_type: mimeType, file_uri: fileUri } },
+            { text: SWING_PROMPT },
+          ]}],
+          generationConfig: { temperature: 0.4, maxOutputTokens: 2048 },
+        })
+      }
+    );
+    if (!res.ok) throw new Error(`분석 오류: ${res.status} ${await res.text()}`);
+    const data = await res.json();
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) throw new Error('분석 결과를 받지 못했습니다.');
+    return text;
+  }
+
+  function renderResult(text) {
+    printBtn.disabled = false;
+    // Extract score
+    const scoreMatch = text.match(/(\d{1,3})\s*점/);
+    const score = scoreMatch ? scoreMatch[1] : null;
+
+    let html = '';
+
+    if (score) {
+      const s = parseInt(score);
+      const color = s >= 80 ? '#66bb6a' : s >= 60 ? '#ffa726' : '#ef5350';
+      html += `
+        <div class="score-row">
+          <div class="score-chip">
+            <div class="val" style="color:${color}">${score}</div>
+            <div class="lbl">종합 점수</div>
+          </div>
+          <div class="score-chip">
+            <div class="val" style="font-size:18px">${getGrade(s)}</div>
+            <div class="lbl">등급</div>
+          </div>
+        </div>`;
+    }
+
+    html += `<div class="section-title">📋 상세 분석</div>`;
+    html += `<div class="raw-text">${formatMarkdown(text)}</div>`;
+
+    resultCard.innerHTML = html;
+    resultCard.style.display = 'block';
+  }
+
+  function getGrade(s) {
+    if (s >= 90) return 'A+';
+    if (s >= 80) return 'A';
+    if (s >= 70) return 'B+';
+    if (s >= 60) return 'B';
+    if (s >= 50) return 'C';
+    return 'D';
+  }
+
+  function formatMarkdown(text) {
+    return escHtml(text)
+      .replace(/\*\*(.+?)\*\*/g, '<strong style="color:#4fc3f7">$1</strong>')
+      .replace(/^#{1,3}\s+(.+)$/gm, '<strong style="color:#81d4fa;font-size:14px">$1</strong>')
+      .replace(/\n/g, '<br>');
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>

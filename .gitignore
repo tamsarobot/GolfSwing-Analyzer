@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env
+
+# 기타 프로젝트 파일 (이번 저장소와 무관)
+click_certificate.py
+auto_fill_disease.py
+make_local_nb.py
+증명서_자동화.py
+의약정보시스템/
+
+# 임시 파일
+*.tmp
+*.log
